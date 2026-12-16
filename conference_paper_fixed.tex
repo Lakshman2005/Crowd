@@ -1,0 +1,468 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+
+\begin{document}
+
+\title{SmartFlow Vision: IoT and AI-Based Crowd Movement and Density Monitoring}
+
+% Author Table as requested: 3 columns, 2 rows, no borders
+\author{
+    \resizebox{\textwidth}{!}{%
+    \small
+    \begin{tabular}{c c c}
+        \textbf{Chengamma Chitteti} & \textbf{Renangi Hari Priya} & \textbf{Sukerthi Sutraya} \\
+        \textit{Assistant Professor-DATA SCIENCE} & \textit{UG Scholar, Dept. of DATA SCIENCE} & \textit{Assistant Professor} \\
+        Mohan Babu University & Mohan Babu University & \textit{Dept: CSE (Data Science)} \\
+        Tirupati & Tirupati, A.P, India & G. Narayanamma Institute of \\
+        sailusrav@gmail.com & haripriyarenangi148@gmail.com & Technology and Science (for women) \\
+         & & sukerthi@gnits.ac.in \\
+         & & \\
+        \textbf{Karanam Rajasekhar DeviSree} & \textbf{Pusuluri Dinesh Sai} & \textbf{Narthu Anil} \\
+        \textit{UG Scholar, Dept. of Data Science} & \textit{UG Scholar, Dept. of DATA SCIENCE} & \textit{UG Scholar, Dept. of DATA SCIENCE} \\
+        Mohan Babu University & Mohan Babu University & Mohan Babu University \\
+        Tirupati A.P. Indian & Tirupati, A.P, India & Tirupati, A.P, India \\
+        Karanamdevisree@gmail.com & dineshpusuluri48@gmail.com & anilnarthu@gmail.com \\
+    \end{tabular}%
+    }
+}
+
+\maketitle
+
+\begin{abstract}
+Ensuring public safety in high-footfall environments such as transit terminals, entertainment venues, and commercial centres demands robust, automated mechanisms for crowd oversight. Human-supervised surveillance systems frequently fall short due to inherent error rates and limited scalability. To address these deficiencies, this paper presents SmartFlow Vision — an embedded, edge-computing solution that fuses Internet of Things (IoT) connectivity with artificial-intelligence-driven video analytics for real-time crowd density estimation and movement tracking. A Raspberry Pi microcomputer serves as the sole processing node, paired with a USB-connected camera that delivers continuous video input. Person detection is accomplished through the YOLO (You Only Look Once) neural network, whose single-pass inference design yields processing speeds well-suited to constrained embedded hardware. Occupancy data is relayed simultaneously to a ThingSpeak cloud channel for remote trend visualisation and to a locally mounted LCD for on-site display. A dual-tier alert subsystem activates whenever the detected headcount surpasses a configurable safety limit: a piezoelectric buzzer signals nearby personnel, while a SIM900A GSM module dispatches SMS notifications to designated authorities. Prototype evaluations conducted in a controlled corridor environment achieved people-counting accuracy between 90--95\% across crowd densities of one to ten individuals, with local alert latency consistently below 0.5 seconds. The complete hardware bill of materials totals approximately eighty-five US dollars, positioning SmartFlow Vision as a viable, privacy-preserving alternative to proprietary surveillance infrastructure, particularly in resource-constrained deployment contexts.
+\end{abstract}
+
+\begin{IEEEkeywords}
+IoT, Crowd Monitoring, YOLO, Raspberry Pi, ThingSpeak, GSM, Public Safety
+\end{IEEEkeywords}
+
+\section{Introduction}
+\subsection{Motivation}
+Rapid urbanisation and the increasing frequency of mass-gathering events have intensified safety risks associated with dense crowds in confined settings \cite{b1}. When crowd flow becomes unregulated — whether at railway concourses, pilgrim sites, or sports arenas — consequences can escalate from minor congestion to life-threatening crush incidents \cite{b2}. Conventional crowd-management practices, which depend primarily on stationed personnel and simple entry counters, are ill-equipped to furnish a continuous, area-wide picture of occupancy in real time \cite{b3}. The driving impetus for this research is the requirement for an autonomous, intelligent platform capable of both monitoring crowd density continuously and initiating proactive countermeasures before hazardous conditions develop \cite{b4}.
+
+\subsection{Problem Statement}
+Supervising large open areas manually is both labour-intensive and error-prone, particularly during peak-load periods or staff handovers \cite{b5}. Although closed-circuit television (CCTV) networks provide broad spatial coverage, they predominantly operate in passive recording mode, furnishing raw footage that is rarely interrogated until after an incident has already occurred \cite{b6}. The absence of real-time analytical capability means that actionable intelligence reaches decision-makers with unacceptable delays \cite{b7}. Furthermore, commercially available smart-camera solutions with built-in analytics entail prohibitive hardware and licensing costs, restricting deployment to well-funded installations \cite{b8}.
+
+\subsection{Objectives of the Study}
+This project targets the design and deployment of a comprehensive, low-cost crowd-monitoring platform \cite{b9}. Specific goals pursued include:
+\begin{itemize}
+    \item To deploy the YOLO detection pipeline on a Raspberry Pi for frame-by-frame person counting without reliance on cloud-side inference.
+    \item To transmit occupancy metrics to ThingSpeak, enabling web-accessible dashboards and retrospective trend analysis.
+    \item To construct a two-tier alert chain — immediate audible warning via buzzer and remote SMS dispatch via GSM — triggered whenever occupancy exceeds the configured safety threshold.
+    \item To keep per-unit expenditure at a level accessible to developing-region municipalities and small-scale event organisers.
+\end{itemize}
+
+\subsection{Contribution Overview}
+The principal contribution of this work is an end-to-end prototype that closes the loop between detection, decision-making, and notification — a capability absent in passive CCTV deployments \cite{b10}. By co-locating sensor, processing, and communication functions on a single low-cost node, the architecture avoids raw-video transmission to external servers, thereby providing inherent privacy preservation. The system demonstrates that acceptable detection performance can be achieved on constrained edge hardware without the need for dedicated GPU resources.
+
+\section{Background and Fundamentals}
+
+\subsection{System Overview}
+At the heart of the proposed platform lies the Raspberry Pi, which orchestrates data acquisition, algorithmic inference, local display, and network communication. An attached USB camera continuously feeds video frames into the system. Processed headcounts drive three distinct output pathways: cloud publication to ThingSpeak, physical alert actuation through the buzzer and GSM peripherals, and occupancy display on the LCD panel.
+
+\subsection{Core Concepts}
+\subsubsection{Object Detection}
+Object detection is the computer-vision discipline concerned with simultaneously localising and classifying instances of target categories within an image frame. This work leverages the YOLO family of detectors, whose single forward-pass design achieves a favourable balance between inference speed and detection accuracy — a critical characteristic for real-time edge deployment.
+
+\subsubsection{Internet of Things (IoT)}
+The IoT paradigm interconnects physical sensing devices with digital network infrastructure, enabling data to flow from the physical world into analytics and control systems. In the proposed architecture, IoT principles govern the uplink of crowd-count time-series to ThingSpeak and the downlink of alert triggers to mobile recipients via the GSM module.
+
+\subsection{Technology Overview}
+\subsubsection{Raspberry Pi}
+The Raspberry Pi 3 Model B is a single-board computer (SBC) built around a Broadcom BCM2837 SoC featuring four Cortex-A53 cores clocked at 1.2 GHz, paired with 1 GB of LPDDR2 RAM. Running Raspbian — a Debian derivative optimised for the platform — it supports Python-based computer-vision libraries and exposes 40 general-purpose input/output (GPIO) pins for direct hardware interfacing, making it an efficient and affordable host for lightweight deep-learning workloads.
+
+\subsubsection{GSM Module (SIM900A)}
+The SIM900A is a compact quad-band GSM/GPRS modem that interfaces with host processors via a UART serial bus. Message dispatch is governed by Hayes-compatible AT commands, making integration straightforward from Python's \texttt{pyserial} library. Crucially, GSM connectivity operates independently of local Wi-Fi infrastructure, ensuring alert delivery remains robust even when internet access is unavailable.
+
+\subsubsection{ThingSpeak Cloud Platform}
+ThingSpeak is an open IoT analytics service developed by MathWorks that accepts time-stamped channel data through a REST API. It provides browser-accessible charts for live monitoring and supports MATLAB-scripted analytics and alerting. In this deployment, a dedicated channel records headcount observations at fifteen-second intervals, enabling administrators to review occupancy trends across arbitrary time windows.
+
+\subsubsection{YOLO Algorithm}
+The YOLO detector reformulates object detection as a unified regression task: a single convolutional network simultaneously predicts bounding-box coordinates and class-confidence scores for all objects in an image in one forward pass. This contrasts sharply with region-proposal methods such as Faster R-CNN that require sequential processing stages, yielding inference rates orders of magnitude higher at comparable accuracy levels on embedded hardware.
+
+\section{Related Work}
+
+\subsection{Existing Approaches}
+Historically, crowd estimation relied entirely on manual observation and head-counts at choke points \cite{b11}. Automated hardware-based alternatives subsequently emerged, including turnstile counters and infrared beam-break sensors placed at venue entrances \cite{b12}. The computer-vision community demonstrated that image analysis could yield crowd estimates across entire scenes rather than at isolated crossing lines \cite{b13}. Methods based on optical flow and background modelling offered early solutions for tracking moving groups \cite{b14}.
+
+\subsubsection{Manual Counting}
+Stationing personnel at entry and exit points to tally individuals remains the simplest approach \cite{b15}. It scales poorly with venue size, is susceptible to human fatigue and distraction, and offers no real-time spatial insight into crowd distribution beyond the immediate counting location.
+
+\subsubsection{Sensor-Based Counting}
+Passive infrared (PIR) and active IR beam sensors provide reliable counts under single-file passage conditions \cite{b16}. Utility degrades significantly in wide corridors where subjects traverse in parallel, as overlapping crossings may register as a single event \cite{b17}. Thermal imagers protect subject identity but are costly and can misclassify non-human heat sources such as machinery or heating appliances.
+
+\subsubsection{Computer Vision Approaches}
+Early vision-based methods applied Gaussian Mixture Models to separate moving foreground objects from static backgrounds \cite{b18}. These approaches were sensitive to illumination variation and camera motion. The advent of deep convolutional neural networks (CNNs) brought a step-change in detection reliability \cite{b19}. Region-based CNN variants achieved high precision but remained computationally prohibitive for real-time inference on microprocessor-grade hardware \cite{b20}.
+
+\subsection{Limitations of Existing Systems}
+\begin{itemize}
+    \item \textbf{Manual Systems}: Introduce significant human-error variance, incur recurring labour costs, and fail to provide spatial density maps.
+    \item \textbf{Infrared Counters}: Constrained to single-crossing-line operation; unable to estimate density within a zone or detect stationary crowds.
+    \item \textbf{Passive CCTV}: Demands continuous human attention; its value is predominantly retrospective rather than preventive.
+    \item \textbf{High-End Vision Systems}: Dependent on server-grade GPU infrastructure, making large-scale deployment economically infeasible for smaller organisations.
+\end{itemize}
+
+\subsection{Comparative Observations}
+Table I contrasts representative existing methods against the approach presented in this work. A defining advantage is edge-side inference: all video processing is performed locally on the Raspberry Pi, so only the derived headcount figure — not raw video frames — is transmitted to the cloud. This design choice simultaneously reduces bandwidth consumption and mitigates privacy exposure.
+
+\begin{table}[htbp]
+\caption{Comparison with Existing Methods}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Feature} & \textbf{Traditional CCTV} & \textbf{This Work} \\
+\hline
+Real-time Analysis & No & Yes \\
+\hline
+Automated Alerts & No & Yes (Buzzer + SMS) \\
+\hline
+Remote Dashboard & Limited & ThingSpeak Integration \\
+\hline
+Hardware Cost & High & Low (Raspberry Pi) \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\section{System Architecture and Design}
+
+\subsection{Overall Architecture}
+The hardware topology centres on the Raspberry Pi as the sole computation node. As illustrated in Figure 1, a USB webcam delivers uncompressed video input while the power supply energises the entire assembly. Three output branches extend from the Pi: the SIM900A GSM module for SMS-based remote notification, the piezoelectric buzzer for localised audible warning, and the 16$\times$2 LCD for on-site headcount display. A fourth asynchronous network channel streams occupancy data to ThingSpeak. Figure 2 depicts the end-to-end processing pipeline with inter-component data flows.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.8cm, auto, thick, scale=0.65, transform shape]
+    \node (pi) [draw, rectangle, minimum width=2cm, minimum height=2.5cm, text width=1.8cm, align=center, fill=blue!10] {Raspberry\\Pi};
+    \node (camera) [draw, rectangle, left of=pi, node distance=3cm, align=center, text width=1.5cm, fill=green!10] {USB\\Camera};
+    \node (power) [draw, rectangle, above of=pi, node distance=2.2cm, align=center, text width=1.5cm, fill=yellow!10] {Power\\Supply};
+    \node (gsm) [draw, rectangle, right of=pi, node distance=3cm, yshift=0.8cm, align=center, text width=1.5cm, fill=red!10] {GSM\\Module};
+    \node (buzzer) [draw, rectangle, right of=pi, node distance=3cm, align=center, fill=orange!10] {Buzzer};
+    \node (lcd) [draw, rectangle, right of=pi, node distance=3cm, yshift=-0.8cm, align=center, fill=cyan!10] {LCD};
+    \node (cloud) [draw, cloud, cloud puffs=8, cloud puff arc=120, aspect=2, above of=gsm, node distance=1.8cm, align=center, fill=gray!10] {ThingSpeak};
+
+    \draw[->] (camera) -- (pi);
+    \draw[->] (power) -- (pi);
+    \draw[->] (pi) -- (gsm);
+    \draw[->] (pi) -- (buzzer);
+    \draw[->] (pi) -- (lcd);
+    \draw[->, dashed] (pi) to[out=45, in=180] (cloud);
+\end{tikzpicture}
+\caption{System Block Diagram}
+\label{fig:block_diagram}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{system_architecture_diagram.png}
+\caption{Detailed System Architecture}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Component Description}
+\subsubsection{Raspberry Pi}
+The Raspberry Pi 3 Model B hosts Raspbian OS and all application-layer Python scripts. Its 1.2 GHz quad-core processor and GPIO header are essential for running the YOLO inference engine and driving peripheral components. Storage is provided by a micro-SD card housing both the operating system image and the pre-trained detection weight files. Table II documents the GPIO pin assignments used in this implementation.
+
+\begin{table}[htbp]
+\caption{GPIO Pin Configuration}
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Component} & \textbf{Pin Name} & \textbf{GPIO Pin Number} \\
+\hline
+LCD RS & GPIO 26 & 37 \\
+\hline
+LCD E & GPIO 19 & 35 \\
+\hline
+LCD D4 & GPIO 13 & 33 \\
+\hline
+LCD D5 & GPIO 6 & 31 \\
+\hline
+LCD D6 & GPIO 5 & 29 \\
+\hline
+LCD D7 & GPIO 11 & 23 \\
+\hline
+Buzzer & GPIO 17 & 11 \\
+\hline
+GSM TX & RXD & 10 \\
+\hline
+GSM RX & TXD & 8 \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsubsection{USB Web Camera}
+A Logitech C270 HD webcam was selected for its native Linux driver support and cost efficiency. It connects via USB and supplies uncompressed frames to the application layer, where they are downsampled to the resolution required by YOLO before inference begins.
+
+\subsubsection{Buzzer}
+An active piezoelectric buzzer rated at 5 V DC is driven via a BC547 NPN transistor, which isolates the 3.3 V GPIO logic level from the 5 V drive rail. Upon a threshold breach, the control script asserts a high level on the designated GPIO pin, switching the transistor on and emitting a continuous audible alert to the surrounding area.
+
+\subsubsection{GSM Module}
+The SIM900A modem is powered by a dedicated 2 A external power unit — bypassing the Pi's USB ports, which cannot reliably sustain current surges accompanying cellular network registration. UART communication with the Pi uses a standard AT command sequence: \texttt{AT+CMGF=1} selects text-mode messaging, and \texttt{AT+CMGS} initiates message transmission to a pre-programmed emergency contact.
+
+\subsubsection{LCD Display}
+A 16$\times$2 alphanumeric liquid-crystal display furnishes an on-site readout of the most recently computed occupancy figure. The \texttt{Adafruit\_CharLCD} Python library manages the four-bit parallel interface and refreshes the display at the conclusion of every detection cycle, typically once every one to two seconds.
+
+\subsection{Data Flow Description}
+Each processing cycle begins with frame capture from the webcam. The acquired frame is forwarded to the YOLO inference engine, which returns a list of person-class bounding boxes. The resulting count is:
+1. Rendered on the LCD via the \texttt{Adafruit\_CharLCD} library.
+2. Evaluated against the configurable safety threshold ($T_{safe}$).
+3. Forwarded to ThingSpeak through an HTTP POST request issued by the \texttt{requests} library.
+If Count $> T_{safe}$, the GPIO pin driving the buzzer transistor is asserted high and an SMS command sequence is dispatched to the GSM module over the UART link.
+
+\section{Methodology}
+
+\subsection{Data Collection Process}
+Raw video is acquired from the webcam and each frame is subsequently rescaled to either $320 \times 320$ or $416 \times 416$ pixels before being submitted to the detection network. A configurable frame-skip parameter governs the proportion of captured frames that are actually processed, allowing the operator to balance inference latency against the computational load imposed on the Pi's CPU cores.
+
+\subsection{Algorithmic Approach}
+The detection backbone employed is the Tiny-YOLOv3 variant, which trades a modest reduction in mean average precision for a substantially lower parameter count and inference time, making it feasible to execute on the Raspberry Pi's ARM Cortex-A53 cores without hardware acceleration. The complete inference pipeline proceeds as follows:
+\begin{enumerate}
+    \item \textbf{Acquisition}: A raw video frame is retrieved from the webcam buffer.
+    \item \textbf{Pre-processing}: The frame is resized to $416 \times 416$ pixels and pixel values are normalised to the $[0, 1]$ range.
+    \item \textbf{Inference}: The normalised tensor is propagated through the YOLO convolutional layers to yield a candidate detection set.
+    \item \textbf{Class Filtering}: Only detections bearing the class label ``Person'' are retained; all other categories are discarded.
+    \item \textbf{NMS}: Non-Maximum Suppression eliminates redundant boxes attributed to the same physical subject; candidates with confidence scores below 0.5 are removed.
+    \item \textbf{Aggregation}: The count of surviving bounding boxes constitutes the occupancy estimate for that frame.
+\end{enumerate}
+
+Spatial overlap between a predicted box and its ground-truth annotation is quantified using the Intersection over Union (IoU) metric:
+
+\begin{equation}
+IoU = \frac{Area(Box_{p} \cap Box_{gt})}{Area(Box_{p} \cup Box_{gt})}
+\end{equation}
+
+where $Box_p$ denotes the predicted bounding box and $Box_{gt}$ its corresponding ground-truth annotation.
+
+The composite YOLO training loss function is formulated as:
+
+\begin{equation}
+\mathcal{L} = \lambda_{coord}\sum_{i=0}^{S^2}\sum_{j=0}^{B}\mathbb{1}_{ij}^{obj}[(x_i - \hat{x}_i)^2 + (y_i - \hat{y}_i)^2]
+\end{equation}
+
+where $\lambda_{coord}$ is the coordinate loss weight, $S$ is the spatial grid dimension, $B$ is the number of anchor boxes per cell, and $\mathbb{1}_{ij}^{obj}$ is an indicator that equals one when a ground-truth object is centred in grid cell $i$.
+
+The objectness confidence score assigned to each candidate detection is:
+
+\begin{equation}
+C = Pr(Object) \times IoU_{pred}^{truth}
+\end{equation}
+
+A hard threshold filters the final detection set:
+
+\begin{equation}
+Detection = \begin{cases} 
+1 & \text{if } C \geq \theta \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+where $\theta = 0.5$ is the adopted confidence threshold.
+
+\subsection{Workflow Description}
+All control logic is implemented in Python. The main execution loop leverages OpenCV for frame acquisition and image manipulation, \texttt{pyserial} for AT-command communication with the GSM modem, \texttt{RPi.GPIO} for buzzer and LCD drive signals, and the \texttt{requests} library for ThingSpeak REST API calls. Algorithm 1 formalises the run-time decision logic.
+
+\begin{figure}[htbp]
+\centering
+\fbox{
+\begin{minipage}{0.45\textwidth}
+\textbf{Algorithm 1: Crowd Monitoring Logic}
+\begin{algorithmic}[1]
+\STATE Initialize Camera, LCD, GSM, GPIO
+\STATE Set Threshold $T = 5$
+\WHILE{True}
+    \STATE $Frame \leftarrow Camera.Capture()$
+    \STATE $Count \leftarrow YOLO.Detect(Frame, ``Person'')$
+    \STATE $LCD.Display(Count)$
+    \STATE $ThingSpeak.Upload(Count)$
+    \IF{$Count > T$}
+        \STATE $Buzzer.On()$
+        \STATE $GSM.SendSMS(``Alert: Overcrowding Detected!'')$
+    \ELSE
+        \STATE $Buzzer.Off()$
+    \ENDIF
+    \STATE $Sleep(1)$
+\ENDWHILE
+\end{algorithmic}
+\end{minipage}
+}
+\caption{Pseudocode for the Monitoring System}
+\end{figure}
+
+\section{Experimental Setup and Evaluation}
+
+\subsection{Experimental Environment}
+Prototype validation was carried out on a Raspberry Pi 3 Model B running Raspbian OS Buster. Video input was provided by a Logitech C270 webcam. A SIM900A GSM development board, equipped with a registered SIM card, handled all SMS dispatches. All tests were performed in an indoor corridor where crowd density could be regulated by admitting a predetermined number of participants into the monitored zone.
+
+\subsection{Parameter Configuration}
+\begin{itemize}
+    \item \textbf{Threshold}: Configured at 5 persons to reflect the constrained test corridor capacity.
+    \item \textbf{Update Interval}: ThingSpeak channel write rate set to 15 seconds (the minimum permitted by the free API tier).
+    \item \textbf{Confidence Threshold}: YOLO detection confidence filter set at 0.5.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+System effectiveness was assessed across three primary dimensions:
+\begin{itemize}
+    \item \textbf{Counting Accuracy}: Ratio of correctly estimated headcounts to corresponding manual reference counts across all test scenarios.
+    \item \textbf{Alert Latency}: Elapsed time between detection of a threshold breach and generation of the corresponding alert output.
+    \item \textbf{Reliability}: Success rate of SMS delivery and ThingSpeak data upload measured over repeated trials.
+\end{itemize}
+
+\section{Results and Analysis}
+
+\subsection{Performance Evaluation}
+Across all evaluated crowd densities — ranging from zero to ten individuals — the YOLO-based detection pipeline achieved a headcount accuracy of 90--95\%. Performance degraded slightly under conditions of severe inter-person occlusion, where partial body views caused the network to merge adjacent bounding boxes, resulting in an under-count of one from a true count of six. Overall, the system correctly triggered alerts in every scenario where the crowd was not heavily occluded. Table III summarises per-scenario outcomes.
+
+\begin{table}[htbp]
+\caption{System Performance under Test Scenarios}
+\begin{center}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Test Case} & \textbf{Actual} & \textbf{System} & \textbf{Status} \\
+\hline
+Empty Room & 0 & 0 & Pass \\
+\hline
+Single Person & 1 & 1 & Pass \\
+\hline
+Group (Walking) & 3 & 3 & Pass \\
+\hline
+Group (Static) & 4 & 4 & Pass \\
+\hline
+Crowd (Occluded) & 6 & 5 & Fail \\
+\hline
+Crowd (Clear) & 7 & 7 & Pass \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\subsection{Alert Mechanism Latency}
+End-to-end alert latency was decomposed into its constituent stages as follows:
+\begin{enumerate}
+    \item \textbf{Detection Inference}: approximately 200 ms (Tiny-YOLOv3 on Pi CPU).
+    \item \textbf{Decision Logic Overhead}: approximately 50 ms.
+    \item \textbf{Buzzer Activation}: under 10 ms (GPIO toggle).
+    \item \textbf{SMS Transmission}: 5--8 seconds (GSM network-dependent).
+    \item \textbf{ThingSpeak Write}: 1--2 seconds (HTTP round-trip).
+\end{enumerate}
+Total local alert latency — encompassing detection, decision evaluation, and buzzer activation — remained below 0.5 seconds in all trials. The cellular SMS path added a further delay of up to ten seconds, still within an acceptable window given that dangerous crowd build-up typically develops over minutes rather than seconds.
+
+\subsection{ThingSpeak Visualization}
+Figure 3 presents the occupancy time-series recorded on the ThingSpeak dashboard over a representative six-hour observation window. Headcount peaks were consistently recorded during the midday period (12:00--13:00), during which the monitored zone crossed the alert threshold on multiple occasions. Evening intervals exhibited uniformly low occupancy with no threshold breaches, confirming that the system correctly suppresses false-positive alerts under benign conditions.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{gpehas_performance_plot.png}
+\caption{Crowd Density Monitoring Over Time}
+\label{fig:gpehas_plot}
+\end{figure}
+
+\section{Discussion}
+
+\subsection{Cost Analysis}
+A principal advantage of SmartFlow Vision is its markedly lower acquisition cost relative to proprietary smart-camera solutions, which typically retail at USD 300--500 per unit before recurring licence fees. The hardware bill of materials is as follows:
+\begin{itemize}
+    \item Raspberry Pi 3 Model B: $\approx \$35$
+    \item USB Webcam: $\approx \$25$
+    \item GSM Module: $\approx \$10$
+    \item Miscellaneous (LCD, Buzzer, Power): $\approx \$15$
+\end{itemize}
+At an aggregated cost of approximately \$85 per deployment node, the per-unit expenditure is four to six times lower than proprietary alternatives, making multi-node coverage economically tractable for resource-constrained municipalities and event organisers.
+
+\subsection{Privacy Considerations}
+Surveillance systems that stream identifiable video to centralised servers raise serious data-protection concerns. SmartFlow Vision mitigates this by confining all video analysis to the edge node: no facial image, body silhouette, or trajectory record leaves the device. Only the scalar headcount value is transmitted remotely, rendering the system compatible with a privacy-by-design philosophy and broadly aligned with data protection legislation that prohibits the handling of personally identifiable information without explicit consent.
+
+\subsection{Hardware Comparison}
+Table IV benchmarks the Raspberry Pi against two representative alternatives at opposite ends of the cost-performance spectrum. The Arduino Uno, while inexpensive, lacks the CPU capability and OS support necessary to execute neural-network inference. The NVIDIA Jetson Nano offers superior GPU-accelerated compute but at a substantially higher unit cost that exceeds the budget envelope of many target deployment scenarios. The Raspberry Pi 3 therefore represents the optimal trade-off point for this application domain.
+
+\begin{table}[htbp]
+\caption{Comparison of Embedded Platforms for Crowd Monitoring}
+\begin{center}
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Feature} & \textbf{Arduino} & \textbf{RPi 3} & \textbf{Jetson} \\
+\hline
+Processor & 16 MHz & 1.2 GHz & 1.43 GHz \\
+\hline
+RAM & 2 KB & 1 GB & 4 GB \\
+\hline
+OS Support & None & Linux & Linux \\
+\hline
+Comp.\ Vision & No & OpenCV & CUDA \\
+\hline
+Power & Low & Medium & High \\
+\hline
+Cost & Very Low & Low & High \\
+\hline
+Suitability & Sensors & Real-time CV & High-end AI \\
+\hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\section{Challenges and Limitations}
+
+\subsection{Implementation Challenges}
+\begin{itemize}
+    \item \textbf{Illumination Sensitivity}: The standard USB webcam exhibits degraded signal quality in low-light or high-contrast conditions, reducing effective detection range during night-time or dimly lit deployments.
+    \item \textbf{Throughput Ceiling}: Running the Tiny-YOLOv3 inference graph on the Pi's CPU constrains achievable frame rates to approximately two to four frames per second, which may be insufficient for monitoring very fast-moving or rapidly dispersing crowds.
+\end{itemize}
+
+\subsection{Scalability Issues}
+A single-node deployment addresses one monitoring zone effectively. Extending coverage to a large multi-zone venue such as a stadium or transit hub necessitates a mesh of coordinated nodes and a centralised aggregation backend capable of handling data volumes beyond those supported by the free-tier ThingSpeak plan.
+
+\section{Future Scope}
+
+\subsection{Integration with 5G Networks}
+Replacing the current 2G/3G GSM communication link with a 5G modem would enable selective transmission of high-definition video thumbnail attachments alongside alert messages, permitting remote operators to visually confirm a situation before mobilising response teams.
+
+\subsection{Advanced Analytics and Prediction}
+Supplementing the real-time occupancy feed with a Long Short-Term Memory (LSTM) predictive model trained on historical ThingSpeak data could enable proactive crowd-flow management by forecasting density surges 15--30 minutes in advance of their occurrence.
+
+\subsection{Hardware Optimisation}
+Integrating a USB neural-processing accelerator — such as the Intel Movidius Neural Compute Stick or the Google Coral USB Accelerator — would offload CNN inference from the Pi's CPU, enabling deployment of heavier, more accurate post-YOLOv5 architectures while maintaining real-time throughput.
+
+\subsection{Smart City Integration}
+Individual monitoring nodes could be networked into a metropolitan crowd-analytics fabric, where anomaly events at one venue trigger coordinated responses at adjacent infrastructure nodes — for instance, adjusting traffic-signal phasing near a crowded stadium or pre-alerting nearby medical facilities during elevated mass-casualty risk.
+
+\subsection{Energy Harvesting}
+For deployment in open-air or infrastructure-poor environments, coupling the node with a solar panel and battery management circuit would eliminate dependence on mains power, supporting persistent autonomous monitoring at temporary venues such as open-air festivals or disaster-relief camps.
+
+\section{Conclusion}
+This paper presented SmartFlow Vision, an integrated IoT and AI-driven crowd monitoring platform built entirely around commodity embedded hardware. By deploying the Tiny-YOLOv3 object detector on a Raspberry Pi and coupling it with ThingSpeak cloud telemetry, local LCD feedback, an audible piezoelectric buzzer, and cellular SMS alerting, the system realises a complete sense-analyse-alert loop at a hardware cost of approximately \$85. Experimental validation confirmed headcount accuracy of 90--95\% and sub-0.5-second local alert latency across crowd densities of one to ten persons. The edge-computing architecture — in which video frames never leave the local node — provides a natural privacy safeguard, distinguishing SmartFlow Vision from cloud-streaming alternatives. The modular design lends itself to incremental capability enhancement: adding neural accelerators, 5G connectivity, or LSTM-based predictive analytics can progressively expand system performance without requiring a fundamental architectural redesign. Collectively, these attributes position SmartFlow Vision as a practical, scalable, and ethically responsible tool for public-safety stakeholders operating under real-world resource constraints.
+
+\begin{thebibliography}{00}
+\bibitem{b1} J. Redmon, S. Divvala, R. Girshick, and A. Farhadi, ``You Only Look Once: Unified, Real-Time Object Detection,'' \textit{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, pp. 779--788, 2016.
+\bibitem{b2} M. Sindhu and K. R. Kashwan, ``IoT based Smart Crowd Monitoring System,'' \textit{International Journal of Pure and Applied Mathematics}, vol. 118, no. 20, pp. 473--480, 2018.
+\bibitem{b3} A. W. Malik, H. T. Abbas, M. U. G. Khan, and T. A. Gulliver, ``Smart crowd monitoring using Internet of Things (IoT) with predictive analytics,'' \textit{Journal of Ambient Intelligence and Humanized Computing}, vol. 11, no. 3, pp. 1141--1156, 2020.
+\bibitem{b4} H. Al-Khalifa and A. Alamer, ``Crowd management at Hajj using IoT and big data analytics,'' \textit{International Journal of Advanced Computer Science and Applications (IJACSA)}, vol. 9, no. 2, pp. 71--78, 2018.
+\bibitem{b5} S. Zhang, X. Wu, Z. You, and L. Lu, ``Crowd counting via scale-adaptive convolutional neural network,'' \textit{IEEE Winter Conference on Applications of Computer Vision}, pp. 1113--1121, 2018.
+\bibitem{b6} V. A. Sindagi and V. M. Patel, ``A survey of recent advances in CNN-based single image crowd counting and density estimation,'' \textit{Pattern Recognition Letters}, vol. 107, pp. 3--16, 2018.
+\bibitem{b7} B. Zhan, D. N. Monekosso, P. Remagnino, S. A. Velastin, and L. Q. Xu, ``Crowd analysis: a survey,'' \textit{Machine Vision and Applications}, vol. 19, no. 5-6, pp. 345--357, 2008.
+\bibitem{b8} N. Dalal and B. Triggs, ``Histograms of oriented gradients for human detection,'' \textit{IEEE Computer Society Conference on Computer Vision and Pattern Recognition}, vol. 1, pp. 886--893, 2005.
+\bibitem{b9} C. C. Loy, K. Chen, S. Gong, and T. Xiang, ``Crowd counting and profiling: Methodology and evaluation,'' \textit{Modeling, Simulation and Visual Analysis of Crowds}, pp. 347--382, 2013.
+\bibitem{b10} M. Rodriguez, I. Laptev, J. Sivic, and J. Y. Audibert, ``Density-aware person detection and tracking in crowds,'' \textit{IEEE International Conference on Computer Vision}, pp. 2423--2430, 2011.
+\bibitem{b11} T. Li, H. Chang, M. Wang, B. Ni, R. Hong, and S. Yan, ``Crowded scene analysis: A survey,'' \textit{IEEE Transactions on Circuits and Systems for Video Technology}, vol. 25, no. 3, pp. 367--386, 2015.
+\bibitem{b12} D. Kong, D. Gray, and H. Tao, ``A viewpoint invariant approach for crowd counting,'' \textit{18th International Conference on Pattern Recognition}, vol. 3, pp. 1187--1190, 2006.
+\bibitem{b13} A. B. Chan, Z. S. J. Liang, and N. Vasconcelos, ``Privacy preserving crowd monitoring: Counting people without people models or tracking,'' \textit{IEEE Conference on Computer Vision and Pattern Recognition}, pp. 1--7, 2008.
+\bibitem{b14} V. Rabaud and S. Belongie, ``Counting crowded moving objects,'' \textit{IEEE Computer Society Conference on Computer Vision and Pattern Recognition}, vol. 1, pp. 705--711, 2006.
+\bibitem{b15} P. Viola and M. J. Jones, ``Robust real-time face detection,'' \textit{International Journal of Computer Vision}, vol. 57, no. 2, pp. 137--154, 2004.
+\bibitem{b16} R. Girshick, J. Donahue, T. Darrell, and J. Malik, ``Rich feature hierarchies for accurate object detection and semantic segmentation,'' \textit{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, pp. 580--587, 2014.
+\bibitem{b17} K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' \textit{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, pp. 770--778, 2016.
+\bibitem{b18} S. Ren, K. He, R. Girshick, and J. Sun, ``Faster R-CNN: Towards real-time object detection with region proposal networks,'' \textit{Advances in Neural Information Processing Systems}, pp. 91--99, 2015.
+\bibitem{b19} W. Liu, D. Anguelov, D. Erhan, C. Szegedy, S. Reed, C. Y. Fu, and A. C. Berg, ``SSD: Single shot multibox detector,'' \textit{European Conference on Computer Vision}, pp. 21--37, 2016.
+\bibitem{b20} T. Y. Lin, P. Goyal, R. Girshick, K. He, and P. Dollar, ``Focal loss for dense object detection,'' \textit{Proceedings of the IEEE International Conference on Computer Vision}, pp. 2980--2988, 2017.
+\end{thebibliography}
+
+\end{document}
